@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CanSat Ground Control Software - NASA/ESA/ISRO Class GCS</title>
+  
+  <!-- Modern Engineering Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Orbitron:wght@500;700;900&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+  
+  <!-- FontAwesome Icons for Aerospace Panels -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- Leaflet Map CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+  
+  <!-- Custom Professional Styles -->
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body class="aerospace-theme">
+
+  <!-- Main GCS Grid Wrapper -->
+  <div id="gcs-container">
+    
+    <!-- TOP MISSION CONTROL BAR -->
+    <header id="mission-control-bar">
+      <div class="logo-area">
+        <i class="fa-solid fa-satellite-dish active-pulse"></i>
+        <div class="title-group">
+          <h1>CANSAT FLIGHT OPERATIONS</h1>
+          <span class="sub-title">SYSTEM CONTROL & GROUND STATIONS (GCS)</span>
+        </div>
+      </div>
+      
+      <!-- Live Systems Readout -->
+      <div class="system-status-grid">
+        <div class="status-cell">
+          <span class="label">COMMS STATUS</span>
+          <span id="comms-status-text" class="value text-critical font-mono"><i class="fa-solid fa-circle-nodes"></i> OFFLINE</span>
+        </div>
+        <div class="status-cell">
+          <span class="label">MISSION ELAPSED TIME</span>
+          <span id="mission-time-text" class="value font-mono">00:00:00.00</span>
+        </div>
+        <div class="status-cell">
+          <span class="label">PACKETS SYNCED</span>
+          <span id="packet-count-text" class="value font-mono">000000</span>
+        </div>
+        <div class="status-cell">
+          <span class="label">RSSI SIGNAL</span>
+          <span id="rssi-text" class="value font-mono">-120 dBm</span>
+        </div>
+        <div class="status-cell">
+          <span class="label">SYS HEALTH</span>
+          <span id="health-pct-text" class="value text-success font-mono">100%</span>
+        </div>
+      </div>
+
+      <!-- Action Panel Buttons -->
+      <div class="control-actions">
+        <button id="btn-start-telemetry" class="btn btn-primary" title="Initiate ground station receiver">
+          <i class="fa-solid fa-play"></i> START RX
+        </button>
+        <button id="btn-stop-telemetry" class="btn btn-secondary" disabled title="Halt ground station receiver">
+          <i class="fa-solid fa-pause"></i> STOP RX
+        </button>
+        <button id="btn-sync-time" class="btn btn-tool" title="Sync telemetry reference with GCS internal clock">
+          <i class="fa-solid fa-clock"></i> SYNC TIME
+        </button>
+        <button id="btn-reset-packets" class="btn btn-tool" title="Wipe packet buffer and reset simulator">
+          <i class="fa-solid fa-rotate-left"></i> RESET BUFFER
+        </button>
+        <div class="dropdown">
+          <button id="btn-export-dropdown" class="btn btn-tool">
+            <i class="fa-solid fa-download"></i> EXPORT <i class="fa-solid fa-caret-down"></i>
+          </button>
+          <div class="dropdown-content">
+            <a href="#" id="btn-export-csv"><i class="fa-solid fa-file-csv"></i> CSV Telemetry Log</a>
+            <a href="#" id="btn-export-charts"><i class="fa-solid fa-file-image"></i> Chart Snapshot (PNG)</a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- MAIN DASHBOARD CONTENT -->
+    <main id="gcs-main">
+      
+      <!-- LEFT TELEMETRY DISPLAY COLUMN -->
+      <section id="telemetry-panel" class="panel">
+        <div class="panel-header">
+          <h2><i class="fa-solid fa-gauge-high"></i> MISSION TELEMETRY READOUTS</h2>
+          <span class="badge badge-cyan">DUAL RX CHANNEL</span>
+        </div>
+        <div class="panel-body flex-col">
+          
+          <!-- Telemetry Side-by-Side -->
+          <div class="telemetry-split-container">
+            
+            <!-- CONTAINER READOUTS -->
+            <div class="telemetry-block block-container">
+              <div class="block-header">
+                <h3>CONTAINER (C-98A)</h3>
+                <span class="active-dot active-pulse"></span>
+              </div>
+              <div class="telemetry-list">
+                <div class="tele-item">
+                  <span class="tele-label">ALTITUDE</span>
+                  <div class="tele-val-group">
+                    <span id="c-alt" class="tele-value">0.00</span>
+                    <span class="tele-unit">m</span>
+                  </div>
+                </div>
+                <div class="tele-item">
+                  <span class="tele-label">BARO PRESSURE</span>
+                  <div class="tele-val-group">
+                    <span id="c-press" class="tele-value">0</span>
+                    <span class="tele-unit">Pa</span>
+                  </div>
+                </div>
+                <div class="tele-item">
+                  <span class="tele-label">TEMPERATURE</span>
+                  <div class="tele-val-group">
+                    <span id="c-temp" class="tele-value">0.0</span>
+                    <span class="tele-unit">°C</span>
+                  </div>
+                </div>
+                <div class="tele-item">
+                  <span class="tele-label">VOLTAGE</span>
+                  <div class="tele-val-group">
+                    <span id="c-volt" class="tele-value">0.00</span>
+                    <span class="tele-unit">V</span>
+                  </div>
+                </div>
+                <div class="tele-item">
+                  <span class="tele-label">DESCENT RATE</span>
+                  <div class="tele-val-group">
+                    <span id="c-rate" class="tele-value">0.0</span>
+                    <span class="tele-unit">m/s</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- PAYLOAD READOUTS -->
+            <div class="telemetry-block block-payload">
+              <div class="block-header">
+                <h3>PAYLOAD (P-98B)</h3>
+                <span id="payload-status-dot" class="active-dot dot-inactive"></span>
+              </div>
+              <div class="telemetry-list">
+                <div class="tele-item">
+                  <span class="tele-label">ALTITUDE</span>
+                  <div class="tele-val-group">
+                    <span id="p-alt" class="tele-value">0.00</span>
+                    <span class="tele-unit">m</span>
+                  </div>
+                </div>
+                <div class="tele-item">
+                  <span class="tele-label">BARO PRESSURE</span>
+                  <div class="tele-val-group">
+                    <span id="p-press" class="tele-value">0</span>
+                    <span class="tele-unit">Pa</span>
+                  </div>
+                </div>
+                <div class="tele-item">
+                  <span class="tele-label">TEMPERATURE</span>
+                  <div class="tele-val-group">
+                    <span id="p-temp" class="tele-value">0.0</span>
+                    <span class="tele-unit">°C</span>
+                  </div>
+                </div>
+                <div class="tele-item">
+                  <span class="tele-label">VOLTAGE</span>
+                  <div class="tele-val-group">
+                    <span id="p-volt" class="tele-value">0.00</span>
+                    <span class="tele-unit">V</span>
+                  </div>
+                </div>
+                <div class="tele-item">
+                  <span class="tele-label">DESCENT RATE</span>
+                  <div class="tele-val-group">
+                    <span id="p-rate" class="tele-value">0.0</span>
+                    <span class="tele-unit">m/s</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- GPS Coordinates display -->
+          <div class="gps-readout-subpanel">
+            <div class="gps-sub-cell">
+              <span class="cell-label"><i class="fa-solid fa-map-pin"></i> GPS LATITUDE</span>
+              <span id="gps-lat-val" class="cell-val font-mono">0.000000° N</span>
+            </div>
+            <div class="gps-sub-cell">
+              <span class="cell-label"><i class="fa-solid fa-location-crosshairs"></i> GPS LONGITUDE</span>
+              <span id="gps-lng-val" class="cell-val font-mono">0.000000° E</span>
+            </div>
+          </div>
+
+          <!-- Flight phase tracker visualizer -->
+          <div class="phase-visualizer">
+            <div class="phase-header">
+              <span class="phase-title"><i class="fa-solid fa-rocket"></i> MISSION PROGRESSION</span>
+              <span id="current-phase-badge" class="phase-badge text-cyan">PRE-LAUNCH</span>
+            </div>
+            <div class="phase-steps">
+              <div id="phase-1" class="phase-step active-step" title="CanSat static on launch pad">PAD</div>
+              <div id="phase-2" class="phase-step" title="Powered flight and ascent to apogee">ASCENT</div>
+              <div id="phase-3" class="phase-step" title="Payload deployment separation at apogee">SEP</div>
+              <div id="phase-4" class="phase-step" title="Parachute-guided descent phase">DESCENT</div>
+              <div id="phase-5" class="phase-step" title="Touchdown and recovery ops">LANDED</div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- CENTER VISUALIZATION AREA -->
+      <section id="center-panel" class="flex-col">
+        
+        <!-- Live Real-Time Graphs -->
+        <div id="charts-panel" class="panel flex-grow">
+          <div class="panel-header">
+            <h2><i class="fa-solid fa-chart-line"></i> REAL-TIME TELEMETRY PLOTS</h2>
+            <div class="chart-tab-controls">
+              <button id="tab-alt" class="chart-tab active-tab">ALT / RATE</button>
+              <button id="tab-press" class="chart-tab">PRESSURE</button>
+              <button id="tab-temp" class="chart-tab">TEMP</button>
+              <button id="tab-volt" class="chart-tab">VOLTAGE</button>
+            </div>
+          </div>
+          <div class="panel-body flex-grow position-relative">
+            <!-- Alt & descent rate chart -->
+            <div id="chart-container-alt" class="chart-wrapper">
+              <canvas id="chart-alt"></canvas>
+            </div>
+            <!-- Pressure chart -->
+            <div id="chart-container-press" class="chart-wrapper display-none">
+              <canvas id="chart-press"></canvas>
+            </div>
+            <!-- Temperature chart -->
+            <div id="chart-container-temp" class="chart-wrapper display-none">
+              <canvas id="chart-temp"></canvas>
+            </div>
+            <!-- Voltage chart -->
+            <div id="chart-container-volt" class="chart-wrapper display-none">
+              <canvas id="chart-volt"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Attitude & Scrolling Console Side-by-Side -->
+        <div class="bottom-center-grid">
+          
+          <!-- WebGL 3D Orientation -->
+          <div id="attitude-panel" class="panel">
+            <div class="panel-header">
+              <h2><i class="fa-solid fa-compass"></i> ATTITUDE ANGLE (3D WEBGL)</h2>
+              <div class="attitude-angle-overlay">
+                R: <span id="r-val" class="font-mono">0°</span>
+                P: <span id="p-val" class="font-mono">0°</span>
+                Y: <span id="y-val" class="font-mono">0°</span>
+              </div>
+            </div>
+            <div id="canvas-3d-container" class="panel-body flex-center">
+              <!-- Three.js Canvas mounts here -->
+            </div>
+          </div>
+
+          <!-- Live Diagnostic Console Logs -->
+          <div id="console-panel" class="panel">
+            <div class="panel-header">
+              <h2><i class="fa-solid fa-terminal"></i> GCS COMMAND LOGGER & FEED</h2>
+              <span id="clear-console-btn" class="text-secondary cursor-pointer hover-white"><i class="fa-solid fa-trash-can"></i> CLEAR</span>
+            </div>
+            <div id="terminal-output" class="panel-body font-mono">
+              <div class="log-line text-secondary">[2026-05-28T16:05:40] Ground Control System initialized.</div>
+              <div class="log-line text-success">[2026-05-28T16:05:41] All local RX modules connected. Ready to start RX sequence.</div>
+            </div>
+          </div>
+
+        </div>
+
+      </section>
+
+      <!-- RIGHT MISSION SYSTEMS & CONTROLS COLUMN -->
+      <section id="right-panel" class="panel flex-col">
+        
+        <!-- Live Video Feed -->
+        <div id="video-panel" class="sub-panel">
+          <div class="panel-header">
+            <h2><i class="fa-solid fa-video"></i> PAYLOAD CAMERA RX FEED</h2>
+            <span id="cam-health-badge" class="badge badge-grey">FEED ABSENT</span>
+          </div>
+          <div class="panel-body flex-col relative-container">
+            <div id="camera-overlay" class="camera-grid-lines">
+              <span class="hud-elem hud-tl">CAM 01</span>
+              <span class="hud-elem hud-tr">60 FPS</span>
+              <span class="hud-elem hud-bl">AUTO</span>
+              <span class="hud-elem hud-br" id="cam-timestamp">00:00:00</span>
+              <div class="static-noise display-none" id="static-overlay"></div>
+              <div class="feed-loss-info" id="feed-loss-screen">
+                <i class="fa-solid fa-video-slash"></i>
+                <span>SIGNAL TRANSMISSION ABSENT</span>
+                <small>Select Camera Source and Click Start Video</small>
+              </div>
+              <video id="webcam-feed" autoplay playsinline muted class="display-none"></video>
+            </div>
+            
+            <div class="camera-controls">
+              <select id="camera-select" class="control-select">
+                <option value="">-- No Source Detected --</option>
+              </select>
+              <button id="btn-toggle-video" class="btn btn-tool" disabled>
+                <i class="fa-solid fa-video"></i> START VIDEO
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4-Digit Error / Fault Monitor -->
+        <div id="fault-panel" class="sub-panel flex-grow">
+          <div class="panel-header">
+            <h2><i class="fa-solid fa-triangle-exclamation"></i> 4-DIGIT FLIGHT FAULT INDICATOR</h2>
+            <span id="health-banner" class="badge badge-success">NOMINAL STATE</span>
+          </div>
+          <div class="panel-body flex-col">
+            <!-- Large 4-digit display -->
+            <div class="fault-code-display font-mono">
+              <div class="fault-digit" id="digit-1" title="Descent Rate Fault (Alt drop speed too high)">0</div>
+              <div class="fault-digit" id="digit-2" title="GPS Availability Fault (No signals received)">0</div>
+              <div class="fault-digit" id="digit-3" title="Payload Separation Failure (Latching lock issue)">0</div>
+              <div class="fault-digit" id="digit-4" title="Emergency Parachute Active (Deployed system)">0</div>
+            </div>
+            
+            <div class="fault-labels-grid">
+              <div id="lbl-fault-1" class="fault-label-item"><span class="bullet-dot"></span> 1: Descent Speed</div>
+              <div id="lbl-fault-2" class="fault-label-item"><span class="bullet-dot"></span> 2: GPS Lock</div>
+              <div id="lbl-fault-3" class="fault-label-item"><span class="bullet-dot"></span> 3: Separator</div>
+              <div id="lbl-fault-4" class="fault-label-item"><span class="bullet-dot"></span> 4: Parachute</div>
+            </div>
+
+            <!-- Inject Faults (for simulation calibration) -->
+            <div class="simulator-calibration">
+              <span class="calibration-title"><i class="fa-solid fa-screwdriver-wrench"></i> INJECT FAULTS (CALIBRATION)</span>
+              <div class="calibration-buttons">
+                <button id="btn-inject-descent" class="btn-calib"><i class="fa-solid fa-arrow-trend-down"></i> Descent Fault</button>
+                <button id="btn-inject-gps" class="btn-calib"><i class="fa-solid fa-satellite"></i> Lose GPS Signal</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Safety Locked Mission Control Commands -->
+        <div id="commands-panel" class="sub-panel">
+          <div class="panel-header">
+            <h2><i class="fa-solid fa-skull-crossbones"></i> CRITICAL MISSION UTILITIES</h2>
+            <span class="badge badge-warning">ARMED</span>
+          </div>
+          <div class="panel-body flex-col gap-medium">
+            
+            <!-- Manual Separation Command -->
+            <div class="command-card">
+              <div class="command-info">
+                <span class="cmd-title">MANUAL SEPARATION</span>
+                <span id="separation-state-badge" class="cmd-status text-cyan">LOCKED</span>
+              </div>
+              <div class="lock-slider-wrapper">
+                <div class="slider-track" id="slider-sep-track">
+                  <div class="slider-thumb" id="slider-sep-thumb">
+                    <i class="fa-solid fa-angle-right"></i>
+                  </div>
+                  <span class="slider-text">SLIDE TO DEPLOY SEPARATION</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Emergency Parachute Command -->
+            <div class="command-card">
+              <div class="command-info">
+                <span class="cmd-title">EMERGENCY PARACHUTE DEPLOY</span>
+                <span id="parachute-state-badge" class="cmd-status text-cyan">ARMED</span>
+              </div>
+              <div class="lock-slider-wrapper">
+                <div class="slider-track" id="slider-para-track">
+                  <div class="slider-thumb" id="slider-para-thumb">
+                    <i class="fa-solid fa-angle-right"></i>
+                  </div>
+                  <span class="slider-text">SLIDE TO TRIGGER PARACHUTE</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Redundant Radio Link Trigger -->
+            <div class="command-card">
+              <div class="command-info">
+                <span class="cmd-title">REDUNDANT UHF ACTIVATION</span>
+                <span id="redundant-state-badge" class="cmd-status text-secondary">STANDBY</span>
+              </div>
+              <div class="double-click-btn-container">
+                <button id="btn-trigger-redundant" class="btn btn-critical btn-full">
+                  <i class="fa-solid fa-radio"></i> DOUBLE-CLICK TO INITIATE REDUNDANT UHF
+                </button>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+      </section>
+
+    </main>
+
+    <!-- BOTTOM WIDESCREEN GPS MAP SECTION -->
+    <footer id="gcs-footer" class="panel">
+      <div class="panel-header">
+        <h2><i class="fa-solid fa-earth-americas"></i> LIVE GPS GROUND TRACKING & FLIGHT PATH</h2>
+        <div class="map-stats font-mono">
+          GS Dist: <span id="map-dist-gs" class="text-cyan">0.0 m</span> |
+          GPS Speed: <span id="map-speed" class="text-cyan">0.0 m/s</span> |
+          Heading: <span id="map-heading" class="text-cyan">350.2°</span> |
+          Sats in Lock: <span id="map-sats-count" class="text-success">08</span>
+        </div>
+        <button id="btn-map-fullscreen" class="btn btn-tool" style="padding: 4px 8px; font-size: 9px;" title="Toggle Map Fullscreen">
+          <i class="fa-solid fa-expand"></i> FULLSCREEN
+        </button>
+      </div>
+      <div id="map-view-container" class="panel-body relative-container">
+        <!-- Leaflet map container -->
+        <div id="live-map"></div>
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- Standard Libraries (loaded asynchronously or direct JS exports) -->
+  <!-- Chart.js via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Leaflet Map JS via CDN -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <!-- Three.js (r128) WebGL Library via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <!-- Main JS Orchestrator entry point -->
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
